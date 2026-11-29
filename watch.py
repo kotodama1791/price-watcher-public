@@ -31,6 +31,17 @@ def load_products(path):
     return products
 
 
+def log_storage_error(message: str, error: StorageError, product_id: str | None = None) -> None:
+    """Log only allowlisted diagnostic fields; never render the underlying database exception."""
+    fields = (
+        f"operation={error.operation} error_type={error.error_type} "
+        f"sqlstate={error.sqlstate or 'none'} category={error.category}"
+    )
+    if product_id is not None:
+        fields = f"product_id={product_id} {fields}"
+    logger.error("%s: %s", message, fields)
+
+
 def run() -> None:
     settings = load_settings()
     logger.info("監視開始")
@@ -40,7 +51,7 @@ def run() -> None:
     try:
         storage.initialize()
     except StorageError as exc:
-        logger.error("データベース初期化失敗: error=%s", type(exc).__name__)
+        log_storage_error("データベース初期化失敗", exc)
         return
     if settings.test_seed_price_yen is not None:
         seeded_count = seed_missing_price_history(storage, products, settings.test_seed_price_yen)
@@ -57,7 +68,10 @@ def run() -> None:
             previous_prices = storage.recent_prices(product["id"])
             storage.add_price(product["id"], current_price)
             logger.info("価格取得成功: product_id=%s price_yen=%d", product["id"], current_price)
-        except (PriceFetchError, OSError, sqlite3.Error, StorageError) as exc:
+        except StorageError as exc:
+            log_storage_error("価格取得失敗", exc, product["id"])
+            continue
+        except (PriceFetchError, OSError, sqlite3.Error) as exc:
             logger.error("価格取得失敗: product_id=%s error=%s", product["id"], type(exc).__name__)
             continue
 

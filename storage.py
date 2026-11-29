@@ -17,7 +17,40 @@ class Storage(Protocol):
 
 
 class StorageError(RuntimeError):
-    """A database operation failed; details are intentionally not exposed in logs."""
+    """A database operation failed with diagnostics safe for application logs."""
+
+    def __init__(self, operation: str, cause: psycopg.Error):
+        self.operation = operation
+        self.error_type = type(cause).__name__
+        self.sqlstate = _safe_sqlstate(cause)
+        self.category = _error_category(cause, self.sqlstate)
+        super().__init__(f"PostgreSQL {operation} failed")
+
+
+def _safe_sqlstate(cause: psycopg.Error) -> str | None:
+    sqlstate = getattr(cause, "sqlstate", None)
+    return sqlstate if isinstance(sqlstate, str) and len(sqlstate) == 5 and sqlstate.isalnum() else None
+
+
+def _error_category(cause: psycopg.Error, sqlstate: str | None) -> str:
+    """Classify without examining exception text, which can contain connection details."""
+    if sqlstate == "42P01":
+        return "missing_table"
+    if sqlstate in {"28000", "28P01"}:
+        return "authentication_failed"
+    if sqlstate == "42501":
+        return "insufficient_privilege"
+    if sqlstate == "3D000":
+        return "database_unavailable"
+    if sqlstate == "53300":
+        return "too_many_connections"
+    if sqlstate == "57014":
+        return "query_cancelled_or_timeout"
+    if sqlstate is not None and sqlstate.startswith("08"):
+        return "connection_failed"
+    if isinstance(cause, psycopg.OperationalError):
+        return "connection_failed"
+    return "database_error"
 
 
 class PriceStorage:
@@ -98,8 +131,6 @@ class PostgresPriceStorage:
                     )
                     """
                 )
-                cursor.execute("ALTER TABLE price_history ENABLE ROW LEVEL SECURITY")
-                cursor.execute("ALTER TABLE alert_state ENABLE ROW LEVEL SECURITY")
                 cursor.execute(
                     """CREATE INDEX IF NOT EXISTS idx_price_history_product
                        ON price_history(product_id, id DESC)"""
@@ -114,8 +145,10 @@ class PostgresPriceStorage:
                     )
                     """
                 )
+                cursor.execute("ALTER TABLE price_history ENABLE ROW LEVEL SECURITY")
+                cursor.execute("ALTER TABLE alert_state ENABLE ROW LEVEL SECURITY")
         except psycopg.Error as exc:
-            raise StorageError("PostgreSQL initialization failed") from exc
+            raise StorageError("initialization", exc) from exc
 
     def recent_prices(self, product_id: str, limit: int = 20) -> list[int]:
         try:
@@ -126,7 +159,7 @@ class PostgresPriceStorage:
                 )
                 return [row[0] for row in cursor.fetchall()]
         except psycopg.Error as exc:
-            raise StorageError("PostgreSQL read failed") from exc
+            raise StorageError("read", exc) from exc
 
     def add_price(self, product_id: str, price_yen: int) -> None:
         try:
@@ -136,7 +169,7 @@ class PostgresPriceStorage:
                     (product_id, price_yen),
                 )
         except psycopg.Error as exc:
-            raise StorageError("PostgreSQL write failed") from exc
+            raise StorageError("write", exc) from exc
 
     def get_alert_state(self, product_id: str) -> tuple[bool, int | None]:
         try:
@@ -146,7 +179,7 @@ class PostgresPriceStorage:
                 )
                 row = cursor.fetchone()
         except psycopg.Error as exc:
-            raise StorageError("PostgreSQL read failed") from exc
+            raise StorageError("read", exc) from exc
         return (bool(row[0]), row[1]) if row else (False, None)
 
     def set_alert_state(self, product_id: str, active: bool, reference_price_yen: int | None) -> None:
@@ -160,7 +193,7 @@ class PostgresPriceStorage:
                     (product_id, active, reference_price_yen),
                 )
         except psycopg.Error as exc:
-            raise StorageError("PostgreSQL write failed") from exc
+            raise StorageError("write", exc) from exc
 
     def _connect(self):
         # SSL is mandatory. Disabling prepared statements also supports Supabase transaction pooler.
