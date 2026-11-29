@@ -24,6 +24,7 @@ class Settings:
     line_channel_access_token: str | None
     line_user_id: str | None
     test_seed_price_yen: int | None
+    test_notification_product_id: str | None
     request_timeout_seconds: int = 10
 
     @property
@@ -32,6 +33,12 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    test_seed_price_yen = _read_optional_positive_int("PRICE_BOT_TEST_SEED_PRICE_YEN")
+    test_notification_product_id = os.getenv("PRICE_BOT_NOTIFICATION_TEST_PRODUCT_ID") or None
+    if test_seed_price_yen is not None and test_notification_product_id is None:
+        raise ValueError(
+            "PRICE_BOT_TEST_SEED_PRICE_YEN requires PRICE_BOT_NOTIFICATION_TEST_PRODUCT_ID"
+        )
     return Settings(
         database_path=Path(os.getenv("PRICE_BOT_DATABASE", str(DEFAULT_DATABASE_FILE))),
         products_file=Path(os.getenv("PRICE_BOT_PRODUCTS_FILE", str(DEFAULT_PRODUCTS_FILE))),
@@ -41,7 +48,8 @@ def load_settings() -> Settings:
         amazon_partner_tag=os.getenv("AMAZON_PARTNER_TAG"),
         line_channel_access_token=os.getenv("LINE_CHANNEL_ACCESS_TOKEN"),
         line_user_id=os.getenv("LINE_USER_ID"),
-        test_seed_price_yen=_read_optional_positive_int("PRICE_BOT_TEST_SEED_PRICE_YEN"),
+        test_seed_price_yen=test_seed_price_yen,
+        test_notification_product_id=test_notification_product_id,
     )
 
 

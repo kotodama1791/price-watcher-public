@@ -80,9 +80,9 @@ LINE Messaging APIのPush Messageを使います。次の値はGitHubリポジ�
 
 ### LINE通知のテスト
 
-GitHubの **Actions → Price watch → Run workflow** で、`run_notification_test` を有効にして手動実行します。この手動テスト時だけ、`PRICE_BOT_TEST_SEED_PRICE_YEN=10000` により履歴がない商品の比較用価格を1件だけ準備し、`DUMMY_PRICE_YEN=6500` を現在価格として扱います。30%の既定閾値では35%の値下がりとなるため、LINE Secretsが設定されていれば通知まで実行されます。
+GitHubの **Actions → Price watch → Run workflow** で、`run_notification_test` を有効にして手動実行します。この手動テスト時だけ、GitHubの実行IDと再実行番号を含む専用ダミー商品を作り、`PRICE_BOT_TEST_SEED_PRICE_YEN=10000` により比較用価格を1件だけ準備します。`DUMMY_PRICE_YEN=6500` を現在価格として扱うため、30%の既定閾値では35%の値下がりとなり、LINE Secretsが設定されていれば通知まで実行されます。
 
-この履歴準備は [`demo_seed.py`](demo_seed.py) に分離され、通常の15分ごとの実行では環境変数が渡らないため動作しません。既存の価格履歴は上書きしません。
+この履歴準備と専用商品は [`demo_seed.py`](demo_seed.py)、[`notification_test.py`](notification_test.py) に分離され、通常の15分ごとの実行では環境変数が渡らないため動作しません。手動テストでは通常商品を監視せず、通常の価格履歴・通知状態も変更しません。実行ごとに別の商品IDを使うため、同じテストを何度実行しても通知経路を検証できます。
 
 ### Supabase PostgreSQLによる履歴の永続化
 

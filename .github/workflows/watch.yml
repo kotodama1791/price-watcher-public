@@ -32,5 +32,7 @@ jobs:
           LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
           # The seed is enabled only by an intentional manual test dispatch.
           PRICE_BOT_TEST_SEED_PRICE_YEN: ${{ inputs.run_notification_test && '10000' || '' }}
+          # Each manual run (and rerun) receives a separate synthetic product ID.
+          PRICE_BOT_NOTIFICATION_TEST_PRODUCT_ID: ${{ inputs.run_notification_test && format('line-notification-test-{0}-{1}', github.run_id, github.run_attempt) || '' }}
           DUMMY_PRICE_YEN: ${{ inputs.run_notification_test && '6500' || '10000' }}
         run: python watch.py

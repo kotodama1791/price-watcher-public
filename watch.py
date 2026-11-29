@@ -9,6 +9,7 @@ from statistics import median
 from config import load_settings
 from demo_seed import seed_missing_price_history
 from detector import detect_large_drop, has_recovered
+from notification_test import build_notification_test_product
 from notifier import LineNotifier
 from price_fetcher import PriceFetchError, create_fetcher_registry
 from storage import StorageError, create_storage
@@ -46,6 +47,10 @@ def run() -> None:
     settings = load_settings()
     logger.info("監視開始")
     products = load_products(settings.products_file)
+    if settings.test_notification_product_id is not None:
+        default_threshold = float(json.loads(settings.products_file.read_text(encoding="utf-8"))["default_drop_percent"])
+        products = [build_notification_test_product(settings.test_notification_product_id, default_threshold)]
+        logger.info("LINE通知テストモード: 通常商品は監視しません")
     logger.info("監視商品数: %d", len(products))
     storage = create_storage(settings.database_url, settings.database_path)
     try:
