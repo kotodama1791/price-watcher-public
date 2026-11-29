@@ -61,6 +61,32 @@ Amazonの旧Product Advertising API 5.0は非推奨となっているため、�
 
 値そのものをコード、`products.json`、ログ、Issue、コミットへ書かないでください。未設定の場合は、必要な環境変数名と `product.asin` を示す安全なエラーで停止します。公式の利用条件・前提は[Amazon Creators API documentation](https://affiliate-program.amazon.com/creatorsapi/docs/)で確認してください。
 
+### 楽天市場公式API
+
+`source` に `rakuten` を指定すると、楽天市場商品検索API（公式API）で `item_code` を検索し、レスポンスの `itemPrice` を円の整数として監視します。HTMLの取得やスクレイピングは行いません。
+
+```json
+{
+  "id": "rakuten-example",
+  "name": "楽天市場の商品（設定例）",
+  "url": "https://item.rakuten.co.jp/shop-name/item-name/",
+  "source": "rakuten",
+  "item_code": "shop-name:item-name",
+  "threshold_percent": 30
+}
+```
+
+`item_code` は楽天市場の商品ページURLの `https://item.rakuten.co.jp/` より後ろにある `ショップID/商品ID/` を、`ショップID:商品ID` の形式にしたものです。上記の例では `shop-name:item-name` になります。商品コードは商品詳細ページや楽天WebサービスのAPIテストフォームでも照合できます。
+
+楽天デベロッパーズでアプリケーションを登録し、次の値をGitHubリポジトリの **Settings → Secrets and variables → Actions** にRepository secretsとして登録してください。
+
+- `RAKUTEN_APPLICATION_ID`
+- `RAKUTEN_ACCESS_KEY`
+
+ローカルでは同名の環境変数として設定します。どちらか、または `item_code` が不足している場合、Botは安全な設定エラーを出してその商品の取得をスキップします。HTTP通信・JSON解析・商品未検出・価格不在・APIのHTTPエラーも、レスポンス本文や認証値を出さずに安全なエラーとして処理します。
+
+楽天Webサービスの利用規約では、楽天APIを使うアプリに公式バッジ等のクレジット表記が必要です。現状のBotはLINEの非公開通知だけで楽天のAPIデータを画面表示しません。将来、Web画面・アプリ画面・公開レポートで楽天APIのデータを表示する場合は、[公式のクレジット表記](https://webservice.rakuten.co.jp/guide/credit)の提供HTMLを変更せずに表示してください。API仕様・利用制限も[楽天市場商品検索APIの公式ドキュメント](https://webservice.rakuten.co.jp/documentation/ichiba-item-search)を確認してください。
+
 ## LINE設定
 
 LINE Messaging APIのPush Messageを使います。次の値はGitHubリポジトリの **Settings → Secrets and variables → Actions** に、Repository secretsとして登録してください。

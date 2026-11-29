@@ -3,6 +3,7 @@
 from .amazon import AmazonCreatorsApiFetcher, AmazonPriceFetcher
 from .base import PriceFetchError, PriceFetcher
 from .dummy import DummyPriceFetcher
+from .rakuten import RakutenPriceFetcher
 from .registry import FetcherRegistry
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "FetcherRegistry",
     "PriceFetchError",
     "PriceFetcher",
+    "RakutenPriceFetcher",
 ]

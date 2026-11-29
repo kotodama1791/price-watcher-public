@@ -26,6 +26,8 @@ class Settings:
     test_seed_price_yen: int | None
     test_notification_product_id: str | None
     request_timeout_seconds: int = 10
+    rakuten_application_id: str | None = None
+    rakuten_access_key: str | None = None
 
     @property
     def line_is_configured(self) -> bool:
@@ -50,6 +52,8 @@ def load_settings() -> Settings:
         line_user_id=os.getenv("LINE_USER_ID"),
         test_seed_price_yen=test_seed_price_yen,
         test_notification_product_id=test_notification_product_id,
+        rakuten_application_id=os.getenv("RAKUTEN_APPLICATION_ID"),
+        rakuten_access_key=os.getenv("RAKUTEN_ACCESS_KEY"),
     )
 
 

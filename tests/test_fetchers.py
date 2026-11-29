@@ -16,8 +16,8 @@ def test_registry_defaults_existing_products_to_dummy(monkeypatch):
 def test_registry_rejects_unknown_site_without_accessing_it():
     registry = FetcherRegistry([DummyPriceFetcher()])
 
-    with pytest.raises(PriceFetchError, match="unsupported product source: rakuten"):
-        registry.fetch({"id": "future-product", "source": "rakuten"})
+    with pytest.raises(PriceFetchError, match="unsupported product source: future-site"):
+        registry.fetch({"id": "future-product", "source": "future-site"})
 
 
 def test_amazon_fetcher_explains_missing_requirements_without_network_access():
