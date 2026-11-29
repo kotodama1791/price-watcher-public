@@ -51,6 +51,12 @@ LINE Messaging APIのPush Messageを使います。次の値はGitHubリポジ�
 - 権限は `contents: read` だけです。
 - ヘッダー、トークン、ID、環境変数全体、HTTPレスポンス本文はログに出しません。
 
+### LINE通知のテスト
+
+GitHubの **Actions → Price watch → Run workflow** で、`run_notification_test` を有効にして手動実行します。この手動テスト時だけ、`PRICE_BOT_TEST_SEED_PRICE_YEN=10000` により履歴がない商品の比較用価格を1件だけ準備し、`DUMMY_PRICE_YEN=6500` を現在価格として扱います。30%の既定閾値では35%の値下がりとなるため、LINE Secretsが設定されていれば通知まで実行されます。
+
+この履歴準備は [`demo_seed.py`](demo_seed.py) に分離され、通常の15分ごとの実行では環境変数が渡らないため動作しません。既存の価格履歴は上書きしません。
+
 ### 重要: GitHub Actions上のSQLite永続化
 
 GitHub-hosted runnerのディスクは実行ごとに破棄されます。このままのワークフローでは、SQLite履歴は**ローカル実行では永続化されますが、Actionsの次回実行には引き継がれません**。定期Botとして本番運用する前に、SQLiteの保存先を無料枠の永続ストレージ（例: 許可された外部DB）へ差し替えるか、履歴を安全に永続化する専用の仕組みを追加してください。秘密情報を利用する外部サービスの接続情報もGitHub Secretsで管理します。

@@ -7,6 +7,7 @@ import sqlite3
 from statistics import median
 
 from config import load_settings
+from demo_seed import seed_missing_price_history
 from detector import detect_large_drop, has_recovered
 from notifier import LineNotifier
 from price_fetcher import DummyPriceFetcher, PriceFetchError
@@ -37,6 +38,9 @@ def run() -> None:
     logger.info("監視商品数: %d", len(products))
     storage = PriceStorage(settings.database_path)
     storage.initialize()
+    if settings.test_seed_price_yen is not None:
+        seeded_count = seed_missing_price_history(storage, products, settings.test_seed_price_yen)
+        logger.info("テスト用履歴を準備: seeded_products=%d", seeded_count)
     fetcher = DummyPriceFetcher()
     notifier = (LineNotifier(settings.line_channel_access_token, settings.line_user_id, settings.request_timeout_seconds)
                 if settings.line_is_configured else None)

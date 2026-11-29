@@ -19,6 +19,7 @@ class Settings:
     products_file: Path
     line_channel_access_token: str | None
     line_user_id: str | None
+    test_seed_price_yen: int | None
     request_timeout_seconds: int = 10
 
     @property
@@ -32,4 +33,18 @@ def load_settings() -> Settings:
         products_file=Path(os.getenv("PRICE_BOT_PRODUCTS_FILE", str(DEFAULT_PRODUCTS_FILE))),
         line_channel_access_token=os.getenv("LINE_CHANNEL_ACCESS_TOKEN"),
         line_user_id=os.getenv("LINE_USER_ID"),
+        test_seed_price_yen=_read_optional_positive_int("PRICE_BOT_TEST_SEED_PRICE_YEN"),
     )
+
+
+def _read_optional_positive_int(name: str) -> int | None:
+    value = os.getenv(name)
+    if not value:
+        return None
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a positive integer") from exc
+    if number <= 0:
+        raise ValueError(f"{name} must be a positive integer")
+    return number
