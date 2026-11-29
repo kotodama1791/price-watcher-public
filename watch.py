@@ -1,0 +1,84 @@
+"""Run the safe, dummy-data price monitoring workflow."""
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+from statistics import median
+
+from config import load_settings
+from detector import detect_large_drop, has_recovered
+from notifier import LineNotifier
+from price_fetcher import DummyPriceFetcher, PriceFetchError
+from storage import PriceStorage
+
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logger = logging.getLogger(__name__)
+
+
+def load_products(path):
+    with path.open(encoding="utf-8") as file:
+        config = json.load(file)
+    products = config.get("products", [])
+    default_threshold = config.get("default_drop_percent", 30)
+    for product in products:
+        for key in ("id", "name", "url"):
+            if not product.get(key):
+                raise ValueError(f"product is missing required field: {key}")
+        product.setdefault("threshold_percent", default_threshold)
+    return products
+
+
+def run() -> None:
+    settings = load_settings()
+    logger.info("監視開始")
+    products = load_products(settings.products_file)
+    logger.info("監視商品数: %d", len(products))
+    storage = PriceStorage(settings.database_path)
+    storage.initialize()
+    fetcher = DummyPriceFetcher()
+    notifier = (LineNotifier(settings.line_channel_access_token, settings.line_user_id, settings.request_timeout_seconds)
+                if settings.line_is_configured else None)
+    if notifier is None:
+        logger.warning("LINE通知設定なし: 通知は送信しません")
+
+    for product in products:
+        try:
+            current_price = fetcher.fetch(product)
+            previous_prices = storage.recent_prices(product["id"])
+            storage.add_price(product["id"], current_price)
+            logger.info("価格取得成功: product_id=%s price_yen=%d", product["id"], current_price)
+        except (PriceFetchError, OSError, sqlite3.Error) as exc:
+            logger.error("価格取得失敗: product_id=%s error=%s", product["id"], type(exc).__name__)
+            continue
+
+        if not previous_prices:
+            logger.info("比較用履歴不足: product_id=%s", product["id"])
+            continue
+        reference_price = int(median(previous_prices))
+        threshold = float(product["threshold_percent"])
+        active, active_reference = storage.get_alert_state(product["id"])
+        if active:
+            if active_reference is not None and has_recovered(current_price, active_reference, threshold):
+                storage.set_alert_state(product["id"], False, None)
+                logger.info("価格正常化: product_id=%s", product["id"])
+            continue
+
+        anomaly = detect_large_drop(current_price, reference_price, threshold)
+        if anomaly is None:
+            continue
+        logger.warning("異常検知: product_id=%s drop_percent=%.1f", product["id"], anomaly.drop_percent)
+        if notifier is None:
+            continue
+        try:
+            notifier.send_anomaly(product, anomaly)
+        except Exception:
+            # Do not mark sent: a later successful run can retry.
+            continue
+        storage.set_alert_state(product["id"], True, reference_price)
+    logger.info("実行終了")
+
+
+if __name__ == "__main__":
+    run()

@@ -1,0 +1,11 @@
+{
+  "default_drop_percent": 30,
+  "products": [
+    {
+      "id": "demo-headphones",
+      "name": "デモ用ヘッドホン",
+      "url": "https://example.invalid/products/demo-headphones",
+      "threshold_percent": 30
+    }
+  ]
+}
