@@ -17,6 +17,7 @@ class Settings:
 
     database_path: Path
     products_file: Path
+    database_url: str | None
     line_channel_access_token: str | None
     line_user_id: str | None
     test_seed_price_yen: int | None
@@ -31,6 +32,7 @@ def load_settings() -> Settings:
     return Settings(
         database_path=Path(os.getenv("PRICE_BOT_DATABASE", str(DEFAULT_DATABASE_FILE))),
         products_file=Path(os.getenv("PRICE_BOT_PRODUCTS_FILE", str(DEFAULT_PRODUCTS_FILE))),
+        database_url=os.getenv("DATABASE_URL"),
         line_channel_access_token=os.getenv("LINE_CHANNEL_ACCESS_TOKEN"),
         line_user_id=os.getenv("LINE_USER_ID"),
         test_seed_price_yen=_read_optional_positive_int("PRICE_BOT_TEST_SEED_PRICE_YEN"),

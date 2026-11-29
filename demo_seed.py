@@ -1,10 +1,10 @@
 """Explicit test-only helpers for testing notification delivery with dummy prices."""
 from __future__ import annotations
 
-from storage import PriceStorage
+from storage import Storage
 
 
-def seed_missing_price_history(storage: PriceStorage, products: list[dict], price_yen: int) -> int:
+def seed_missing_price_history(storage: Storage, products: list[dict], price_yen: int) -> int:
     """Seed one historical price per new product and return the number of rows added.
 
     This function is called only when PRICE_BOT_TEST_SEED_PRICE_YEN is explicitly set.

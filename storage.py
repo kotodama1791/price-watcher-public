@@ -1,8 +1,23 @@
-"""SQLite persistence for observations and alert state."""
+"""Persistence backends for price observations and notification state."""
 from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from typing import Protocol
+
+import psycopg
+
+
+class Storage(Protocol):
+    def initialize(self) -> None: ...
+    def recent_prices(self, product_id: str, limit: int = 20) -> list[int]: ...
+    def add_price(self, product_id: str, price_yen: int) -> None: ...
+    def get_alert_state(self, product_id: str) -> tuple[bool, int | None]: ...
+    def set_alert_state(self, product_id: str, active: bool, reference_price_yen: int | None) -> None: ...
+
+
+class StorageError(RuntimeError):
+    """A database operation failed; details are intentionally not exposed in logs."""
 
 
 class PriceStorage:
@@ -62,3 +77,96 @@ class PriceStorage:
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(self.database_path)
+
+
+class PostgresPriceStorage:
+    """Supabase PostgreSQL backend; the connection URL is never logged or stored in tables."""
+
+    def __init__(self, database_url: str):
+        self._database_url = database_url
+
+    def initialize(self) -> None:
+        try:
+            with self._connect() as conn, conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS price_history (
+                      id BIGSERIAL PRIMARY KEY,
+                      product_id TEXT NOT NULL,
+                      price_yen INTEGER NOT NULL CHECK(price_yen > 0),
+                      observed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """
+                )
+                cursor.execute("ALTER TABLE price_history ENABLE ROW LEVEL SECURITY")
+                cursor.execute("ALTER TABLE alert_state ENABLE ROW LEVEL SECURITY")
+                cursor.execute(
+                    """CREATE INDEX IF NOT EXISTS idx_price_history_product
+                       ON price_history(product_id, id DESC)"""
+                )
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS alert_state (
+                      product_id TEXT PRIMARY KEY,
+                      active BOOLEAN NOT NULL DEFAULT FALSE,
+                      reference_price_yen INTEGER,
+                      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """
+                )
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL initialization failed") from exc
+
+    def recent_prices(self, product_id: str, limit: int = 20) -> list[int]:
+        try:
+            with self._connect() as conn, conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT price_yen FROM price_history WHERE product_id = %s ORDER BY id DESC LIMIT %s",
+                    (product_id, limit),
+                )
+                return [row[0] for row in cursor.fetchall()]
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL read failed") from exc
+
+    def add_price(self, product_id: str, price_yen: int) -> None:
+        try:
+            with self._connect() as conn, conn.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO price_history(product_id, price_yen) VALUES (%s, %s)",
+                    (product_id, price_yen),
+                )
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL write failed") from exc
+
+    def get_alert_state(self, product_id: str) -> tuple[bool, int | None]:
+        try:
+            with self._connect() as conn, conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT active, reference_price_yen FROM alert_state WHERE product_id = %s", (product_id,)
+                )
+                row = cursor.fetchone()
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL read failed") from exc
+        return (bool(row[0]), row[1]) if row else (False, None)
+
+    def set_alert_state(self, product_id: str, active: bool, reference_price_yen: int | None) -> None:
+        try:
+            with self._connect() as conn, conn.cursor() as cursor:
+                cursor.execute(
+                    """INSERT INTO alert_state(product_id, active, reference_price_yen, updated_at)
+                       VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
+                       ON CONFLICT(product_id) DO UPDATE SET active=EXCLUDED.active,
+                         reference_price_yen=EXCLUDED.reference_price_yen, updated_at=CURRENT_TIMESTAMP""",
+                    (product_id, active, reference_price_yen),
+                )
+        except psycopg.Error as exc:
+            raise StorageError("PostgreSQL write failed") from exc
+
+    def _connect(self):
+        # SSL is mandatory. Disabling prepared statements also supports Supabase transaction pooler.
+        return psycopg.connect(self._database_url, sslmode="require", prepare_threshold=None)
+
+
+def create_storage(database_url: str | None, database_path: Path) -> Storage:
+    """Use PostgreSQL only when an explicit DATABASE_URL is supplied."""
+    return PostgresPriceStorage(database_url) if database_url else PriceStorage(database_path)

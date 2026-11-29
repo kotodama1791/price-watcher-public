@@ -11,7 +11,7 @@ from demo_seed import seed_missing_price_history
 from detector import detect_large_drop, has_recovered
 from notifier import LineNotifier
 from price_fetcher import DummyPriceFetcher, PriceFetchError
-from storage import PriceStorage
+from storage import StorageError, create_storage
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -36,8 +36,12 @@ def run() -> None:
     logger.info("監視開始")
     products = load_products(settings.products_file)
     logger.info("監視商品数: %d", len(products))
-    storage = PriceStorage(settings.database_path)
-    storage.initialize()
+    storage = create_storage(settings.database_url, settings.database_path)
+    try:
+        storage.initialize()
+    except StorageError as exc:
+        logger.error("データベース初期化失敗: error=%s", type(exc).__name__)
+        return
     if settings.test_seed_price_yen is not None:
         seeded_count = seed_missing_price_history(storage, products, settings.test_seed_price_yen)
         logger.info("テスト用履歴を準備: seeded_products=%d", seeded_count)
@@ -53,7 +57,7 @@ def run() -> None:
             previous_prices = storage.recent_prices(product["id"])
             storage.add_price(product["id"], current_price)
             logger.info("価格取得成功: product_id=%s price_yen=%d", product["id"], current_price)
-        except (PriceFetchError, OSError, sqlite3.Error) as exc:
+        except (PriceFetchError, OSError, sqlite3.Error, StorageError) as exc:
             logger.error("価格取得失敗: product_id=%s error=%s", product["id"], type(exc).__name__)
             continue
 

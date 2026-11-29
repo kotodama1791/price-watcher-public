@@ -4,7 +4,7 @@
 
 ## 仕組み
 
-- 商品ごとの価格履歴をSQLiteに保存します。
+- 商品ごとの価格履歴を、`DATABASE_URL` がある場合はSupabase PostgreSQLへ、ない場合はSQLiteへ保存します。
 - 直近20件の過去価格の中央値を比較価格にし、`threshold_percent` 以上の値下がりを異常候補にします。
 - 通知済みの異常価格帯では重複送信しません。
 - 価格が異常範囲を抜けて正常化すると、次の異常で再通知できます。
@@ -57,9 +57,16 @@ GitHubの **Actions → Price watch → Run workflow** で、`run_notification_t
 
 この履歴準備は [`demo_seed.py`](demo_seed.py) に分離され、通常の15分ごとの実行では環境変数が渡らないため動作しません。既存の価格履歴は上書きしません。
 
-### 重要: GitHub Actions上のSQLite永続化
+### Supabase PostgreSQLによる履歴の永続化
 
-GitHub-hosted runnerのディスクは実行ごとに破棄されます。このままのワークフローでは、SQLite履歴は**ローカル実行では永続化されますが、Actionsの次回実行には引き継がれません**。定期Botとして本番運用する前に、SQLiteの保存先を無料枠の永続ストレージ（例: 許可された外部DB）へ差し替えるか、履歴を安全に永続化する専用の仕組みを追加してください。秘密情報を利用する外部サービスの接続情報もGitHub Secretsで管理します。
+GitHub-hosted runnerのSQLiteファイルは実行後に消えます。継続した履歴比較には、Supabase PostgreSQLの接続URLを `DATABASE_URL` として設定してください。`DATABASE_URL` が未設定なら、従来どおりSQLiteで動作します（GitHub Actionsでは次回実行へは残りません）。
+
+1. [Supabase](https://supabase.com/) でプロジェクトを作成します。
+2. プロジェクト画面の **Connect** から、GitHub ActionsのようなIPv4環境でも利用できる **Session pooler** の接続文字列をコピーします。パスワードに `&`、`#`、`?`、空白などが含まれる場合はURLエンコードしてください。
+3. GitHubリポジトリの **Settings → Secrets and variables → Actions → New repository secret** で、名前を `DATABASE_URL` として接続文字列を登録します。
+4. 次回のActions実行時に、Botが `price_history` と `alert_state` テーブルおよび必要なインデックスを自動作成します。テーブルにはRLSも有効化されます。
+
+接続文字列にはパスワードが含まれます。`DATABASE_URL` はGitHub Secretsとローカルの環境変数だけで渡し、コード、`products.json`、ログ、Issueへ記載しないでください。ローカルで `.env` を使う場合もGit管理せず、絶対にコミットしないでください。接続はSSLを必須にし、接続エラー時もURLやパスワードをログへ出しません。
 
 ## テスト
 
