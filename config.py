@@ -18,6 +18,9 @@ class Settings:
     database_path: Path
     products_file: Path
     database_url: str | None
+    amazon_creators_api_credential_id: str | None
+    amazon_creators_api_credential_secret: str | None
+    amazon_partner_tag: str | None
     line_channel_access_token: str | None
     line_user_id: str | None
     test_seed_price_yen: int | None
@@ -33,6 +36,9 @@ def load_settings() -> Settings:
         database_path=Path(os.getenv("PRICE_BOT_DATABASE", str(DEFAULT_DATABASE_FILE))),
         products_file=Path(os.getenv("PRICE_BOT_PRODUCTS_FILE", str(DEFAULT_PRODUCTS_FILE))),
         database_url=os.getenv("DATABASE_URL"),
+        amazon_creators_api_credential_id=os.getenv("AMAZON_CREATORS_API_CREDENTIAL_ID"),
+        amazon_creators_api_credential_secret=os.getenv("AMAZON_CREATORS_API_CREDENTIAL_SECRET"),
+        amazon_partner_tag=os.getenv("AMAZON_PARTNER_TAG"),
         line_channel_access_token=os.getenv("LINE_CHANNEL_ACCESS_TOKEN"),
         line_user_id=os.getenv("LINE_USER_ID"),
         test_seed_price_yen=_read_optional_positive_int("PRICE_BOT_TEST_SEED_PRICE_YEN"),

@@ -10,7 +10,7 @@ from config import load_settings
 from demo_seed import seed_missing_price_history
 from detector import detect_large_drop, has_recovered
 from notifier import LineNotifier
-from price_fetcher import DummyPriceFetcher, PriceFetchError
+from price_fetcher import PriceFetchError, create_fetcher_registry
 from storage import StorageError, create_storage
 
 
@@ -56,7 +56,7 @@ def run() -> None:
     if settings.test_seed_price_yen is not None:
         seeded_count = seed_missing_price_history(storage, products, settings.test_seed_price_yen)
         logger.info("テスト用履歴を準備: seeded_products=%d", seeded_count)
-    fetcher = DummyPriceFetcher()
+    fetchers = create_fetcher_registry(settings)
     notifier = (LineNotifier(settings.line_channel_access_token, settings.line_user_id, settings.request_timeout_seconds)
                 if settings.line_is_configured else None)
     if notifier is None:
@@ -64,7 +64,7 @@ def run() -> None:
 
     for product in products:
         try:
-            current_price = fetcher.fetch(product)
+            current_price = fetchers.fetch(product)
             previous_prices = storage.recent_prices(product["id"])
             storage.add_price(product["id"], current_price)
             logger.info("価格取得成功: product_id=%s price_yen=%d", product["id"], current_price)

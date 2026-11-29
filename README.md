@@ -34,6 +34,33 @@ python watch.py
 
 監視対象は [`products.json`](products.json) に置きます。`id`、`name`、`url` は必須です。`threshold_percent` を商品ごとに指定しないと、`default_drop_percent` が使われます。ここに認証情報や個人情報は入れないでください。
 
+## 価格取得元ごとの構成
+
+商品は任意の `source` で取得元を選べます。省略時は後方互換のため `dummy` です。`watch.py` は取得元を直接判断せず、Fetcher Registryへ委譲します。楽天市場などを追加する場合はFetcherクラスを追加・登録するだけで、監視・履歴・LINE通知の処理は変更しません。
+
+```json
+{
+  "id": "example-amazon-item",
+  "name": "Amazon商品（設定例）",
+  "url": "https://www.amazon.co.jp/dp/ASIN",
+  "source": "amazon",
+  "asin": "ASIN",
+  "threshold_percent": 30
+}
+```
+
+### Amazon公式APIの準備
+
+Amazonの旧Product Advertising API 5.0は非推奨となっているため、このプロジェクトは公式の後継である **Creators API** を前提に準備しています。現段階の `AmazonCreatorsApiFetcher` は認証設定を検証するだけで、HTTPリクエスト、商品ページの取得、スクレイピング、CAPTCHAやアクセス制限の回避は一切行いません。
+
+利用を開始するには、対象マーケットプレイスのAmazon Associates登録、Creators APIへの登録、利用資格の充足、API資格情報の生成が必要です。GitHub Secretsには次の値を登録します。
+
+- `AMAZON_CREATORS_API_CREDENTIAL_ID`
+- `AMAZON_CREATORS_API_CREDENTIAL_SECRET`
+- `AMAZON_PARTNER_TAG`
+
+値そのものをコード、`products.json`、ログ、Issue、コミットへ書かないでください。未設定の場合は、必要な環境変数名と `product.asin` を示す安全なエラーで停止します。公式の利用条件・前提は[Amazon Creators API documentation](https://affiliate-program.amazon.com/creatorsapi/docs/)で確認してください。
+
 ## LINE設定
 
 LINE Messaging APIのPush Messageを使います。次の値はGitHubリポジトリの **Settings → Secrets and variables → Actions** に、Repository secretsとして登録してください。
