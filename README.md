@@ -112,6 +112,23 @@ Yahoo!デベロッパーネットワークでアプリケーションを登録�
 
 Yahoo!ショッピング商品検索APIの目安である毎秒1クエリを守るため、Fetcherは同一プロセスからの連続リクエストを最低1秒空けます。15分ごとのActions実行でも、商品数が多い場合は実行時間とAPIの利用ルールを確認してください。APIの仕様・利用制限・利用約款は[Yahoo!ショッピング商品検索API v3の公式ドキュメント](https://developer.yahoo.co.jp/webapi/shopping/v3/itemsearch.html)を確認してください。クレジット表記が必要な公開画面やレポートを将来追加する場合は、Yahoo!の最新の利用約款・ガイドラインに従って必要な表記を実装してください。
 
+#### 実商品の手動取得テスト
+
+実際のYahoo!ショッピングAPIを呼ぶ確認は、通常監視とは完全に分離した手動専用処理です。価格履歴の保存、Supabase、LINE通知は行いません。
+
+GitHubでは **Actions → Yahoo Shopping live check → Run workflow** を選び、対象商品の `hits[].code` を `item_code` に入力して実行します。`YAHOO_SHOPPING_CLIENT_ID` がRepository secretに登録されていれば、ログに一致した商品コード・商品名・税込価格（`price_yen`）が出ます。Client IDやレスポンス本文はログに出ません。
+
+ローカル実行では、意図しないAPI呼び出しを防ぐため、次の3つを明示的に設定してください。
+
+```powershell
+$env:YAHOO_SHOPPING_CLIENT_ID = "GitHub Secretと同じClient ID"
+$env:YAHOO_SHOPPING_TEST_ITEM_CODE = "APIで確認したhits[].code"
+$env:YAHOO_SHOPPING_LIVE_CHECK = "1"
+python yahoo_live_check.py
+```
+
+商品コードが一致しない、認証に失敗する、利用制限に達する、JSONが不正といった場合は、原因分類に使える安全な例外型だけを表示します。API認証情報・レスポンス本文・HTTPヘッダーは表示しません。
+
 ## LINE設定
 
 LINE Messaging APIのPush Messageを使います。次の値はGitHubリポジトリの **Settings → Secrets and variables → Actions** に、Repository secretsとして登録してください。

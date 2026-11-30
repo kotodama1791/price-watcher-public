@@ -36,8 +36,8 @@ def test_fetches_only_exact_matching_product_code(monkeypatch):
     def fake_get(url, *, params, timeout):
         observed.update(url=url, params=params, timeout=timeout)
         return FakeResponse(payload={"hits": [
-            {"code": "wrong-code", "price": 1},
-            {"code": "store_item-1", "price": 6500},
+            {"code": "wrong-code", "name": "Wrong", "price": 1},
+            {"code": "store_item-1", "name": "対象商品", "price": 6500},
         ]})
 
     monkeypatch.setattr("fetchers.yahoo.requests.get", fake_get)
@@ -51,6 +51,19 @@ def test_fetches_only_exact_matching_product_code(monkeypatch):
         "params": {"appid": "client-id", "query": "store_item-1", "results": 50},
         "timeout": 7,
     }
+
+
+def test_fetch_item_returns_name_and_price_for_exact_match(monkeypatch):
+    monkeypatch.setattr(
+        "fetchers.yahoo.requests.get",
+        lambda *args, **kwargs: FakeResponse(payload={"hits": [{
+            "code": "store_item-1", "name": "対象商品", "price": 6500
+        }]}),
+    )
+
+    item = YahooShoppingPriceFetcher("client-id").fetch_item({"item_code": "store_item-1"})
+
+    assert (item.code, item.name, item.price) == ("store_item-1", "対象商品", 6500)
 
 
 def test_configuration_error_occurs_without_network_access():
@@ -78,8 +91,8 @@ def test_handles_safe_http_failures(monkeypatch, status_code, error_type):
     "payload,error_type",
     [
         ({"hits": []}, YahooItemNotFoundError),
-        ({"hits": [{"code": "different", "price": 6500}]}, YahooItemNotFoundError),
-        ({"hits": [{"code": "store_item-1"}]}, YahooPriceUnavailableError),
+        ({"hits": [{"code": "different", "name": "Other", "price": 6500}]}, YahooItemNotFoundError),
+        ({"hits": [{"code": "store_item-1", "name": "商品"}]}, YahooPriceUnavailableError),
         ({"hits": "invalid"}, YahooApiRequestError),
     ],
 )
@@ -102,7 +115,7 @@ def test_handles_invalid_json_without_response_body(monkeypatch):
 def test_waits_one_second_between_requests(monkeypatch):
     clock_values = iter([100.0, 100.2, 101.2])
     waits = []
-    monkeypatch.setattr("fetchers.yahoo.requests.get", lambda *args, **kwargs: FakeResponse(payload={"hits": [{"code": "store_item-1", "price": 6500}]}))
+    monkeypatch.setattr("fetchers.yahoo.requests.get", lambda *args, **kwargs: FakeResponse(payload={"hits": [{"code": "store_item-1", "name": "商品", "price": 6500}]}))
     fetcher = YahooShoppingPriceFetcher("client-id", _clock=lambda: next(clock_values), _sleep=waits.append)
 
     fetcher.fetch({"id": "yahoo-1", "item_code": "store_item-1"})

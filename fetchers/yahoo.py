@@ -37,6 +37,15 @@ class YahooPriceUnavailableError(PriceFetchError):
     """The matching product did not include a positive integer price."""
 
 
+@dataclass(frozen=True)
+class YahooShoppingItem:
+    """Safe fields returned by the official API for an exact product-code match."""
+
+    code: str
+    name: str
+    price: int
+
+
 @dataclass
 class YahooShoppingPriceFetcher:
     """Fetch one item's price from Yahoo! Shopping's official v3 search API.
@@ -54,6 +63,10 @@ class YahooShoppingPriceFetcher:
     _last_request_started: float | None = field(default=None, init=False, repr=False)
 
     def fetch(self, product: dict) -> int:
+        return self.fetch_item(product).price
+
+    def fetch_item(self, product: dict) -> YahooShoppingItem:
+        """Return the exact matching product's code, name, and current price."""
         item_code = product.get("item_code")
         if not self.client_id or not item_code:
             missing = []
@@ -77,7 +90,7 @@ class YahooShoppingPriceFetcher:
             payload = response.json()
         except ValueError as exc:
             raise YahooApiRequestError("Yahoo Shopping official API returned invalid JSON") from exc
-        return self._extract_price(payload, item_code)
+        return self._extract_item(payload, item_code)
 
     def _wait_for_rate_limit(self) -> None:
         if self._last_request_started is None:
@@ -99,7 +112,7 @@ class YahooShoppingPriceFetcher:
             raise YahooApiRequestError("Yahoo Shopping official API request failed") from exc
 
     @staticmethod
-    def _extract_price(payload: object, item_code: str) -> int:
+    def _extract_item(payload: object, item_code: str) -> YahooShoppingItem:
         if not isinstance(payload, dict):
             raise YahooApiRequestError("Yahoo Shopping official API returned an unexpected response format")
         hits = payload.get("hits")
@@ -110,6 +123,9 @@ class YahooShoppingPriceFetcher:
                 continue
             price = item.get("price")
             if isinstance(price, int) and price > 0:
-                return price
+                name = item.get("name")
+                if not isinstance(name, str) or not name.strip():
+                    raise YahooApiRequestError("Yahoo Shopping official API returned an item without a name")
+                return YahooShoppingItem(code=item_code, name=name, price=price)
             raise YahooPriceUnavailableError(f"Yahoo Shopping price unavailable for item_code: {item_code}")
         raise YahooItemNotFoundError(f"Yahoo Shopping item not found for item_code: {item_code}")

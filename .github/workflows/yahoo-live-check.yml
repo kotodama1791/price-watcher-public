@@ -1,0 +1,29 @@
+name: Yahoo Shopping live check
+
+on:
+  workflow_dispatch:
+    inputs:
+      item_code:
+        description: "Yahoo!ショッピング APIの hits[].code"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Check one Yahoo Shopping item
+        env:
+          YAHOO_SHOPPING_CLIENT_ID: ${{ secrets.YAHOO_SHOPPING_CLIENT_ID }}
+          YAHOO_SHOPPING_TEST_ITEM_CODE: ${{ inputs.item_code }}
+          YAHOO_SHOPPING_LIVE_CHECK: "1"
+        run: python yahoo_live_check.py
