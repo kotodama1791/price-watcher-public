@@ -8,6 +8,7 @@ from fetchers import (
     FetcherRegistry,
     PriceFetchError,
     RakutenPriceFetcher,
+    YahooShoppingPriceFetcher,
 )
 
 
@@ -24,6 +25,10 @@ def create_fetcher_registry(settings: Settings) -> FetcherRegistry:
             RakutenPriceFetcher(
                 application_id=settings.rakuten_application_id,
                 access_key=settings.rakuten_access_key,
+                timeout_seconds=settings.request_timeout_seconds,
+            ),
+            YahooShoppingPriceFetcher(
+                client_id=settings.yahoo_shopping_client_id,
                 timeout_seconds=settings.request_timeout_seconds,
             ),
         ]

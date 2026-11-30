@@ -87,6 +87,31 @@ Amazonの旧Product Advertising API 5.0は非推奨となっているため、�
 
 楽天Webサービスの利用規約では、楽天APIを使うアプリに公式バッジ等のクレジット表記が必要です。現状のBotはLINEの非公開通知だけで楽天のAPIデータを画面表示しません。将来、Web画面・アプリ画面・公開レポートで楽天APIのデータを表示する場合は、[公式のクレジット表記](https://webservice.rakuten.co.jp/guide/credit)の提供HTMLを変更せずに表示してください。API仕様・利用制限も[楽天市場商品検索APIの公式ドキュメント](https://webservice.rakuten.co.jp/documentation/ichiba-item-search)を確認してください。
 
+### Yahoo!ショッピング公式API
+
+`source` に `yahoo` を指定すると、Yahoo!ショッピング公式の商品検索API v3を呼び出します。`hits[].code` が `item_code` と完全一致する商品だけを採用し、`hits[].price` を円の整数として監視します。一致しない検索結果の価格は使いません。HTML取得やスクレイピングは行いません。
+
+```json
+{
+  "id": "yahoo-example",
+  "name": "Yahoo!ショッピングの商品（設定例）",
+  "url": "https://store.shopping.yahoo.co.jp/store-id/item-id.html",
+  "source": "yahoo",
+  "item_code": "store-id_item-id",
+  "threshold_percent": 30
+}
+```
+
+`item_code` はYahoo!ショッピングの商品検索APIのレスポンスにある `hits[].code`（`seller_managed_item_id`）です。商品ページURLだけから規則的に作れるとは限らないため、Yahoo!ショッピング商品検索APIで対象を検索し、返された `code` を確認してから登録してください。
+
+Yahoo!デベロッパーネットワークでアプリケーションを登録してClient IDを取得し、GitHubリポジトリの **Settings → Secrets and variables → Actions** に次のRepository secretを登録してください。
+
+- `YAHOO_SHOPPING_CLIENT_ID`
+
+ローカルでは同名の環境変数として設定します。Client IDまたは `item_code` がない場合、Botは安全な設定エラーを記録してその商品の処理を続行します。認証エラー（401/403）、利用制限（429）、HTTPエラー、JSONエラー、商品未検出、価格不在も、認証情報・APIレスポンス本文を出さずに安全なエラーとして扱います。
+
+Yahoo!ショッピング商品検索APIの目安である毎秒1クエリを守るため、Fetcherは同一プロセスからの連続リクエストを最低1秒空けます。15分ごとのActions実行でも、商品数が多い場合は実行時間とAPIの利用ルールを確認してください。APIの仕様・利用制限・利用約款は[Yahoo!ショッピング商品検索API v3の公式ドキュメント](https://developer.yahoo.co.jp/webapi/shopping/v3/itemsearch.html)を確認してください。クレジット表記が必要な公開画面やレポートを将来追加する場合は、Yahoo!の最新の利用約款・ガイドラインに従って必要な表記を実装してください。
+
 ## LINE設定
 
 LINE Messaging APIのPush Messageを使います。次の値はGitHubリポジトリの **Settings → Secrets and variables → Actions** に、Repository secretsとして登録してください。

@@ -1,0 +1,111 @@
+import pytest
+import requests
+
+from fetchers.registry import FetcherRegistry
+from fetchers.yahoo import (
+    YAHOO_SHOPPING_ITEM_SEARCH_URL,
+    YahooApiAuthenticationError,
+    YahooApiConfigurationError,
+    YahooApiRateLimitError,
+    YahooApiRequestError,
+    YahooItemNotFoundError,
+    YahooPriceUnavailableError,
+    YahooShoppingPriceFetcher,
+)
+
+
+class FakeResponse:
+    def __init__(self, status_code=200, payload=None, json_error=None):
+        self.status_code = status_code
+        self._payload = payload
+        self._json_error = json_error
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError("response details must not be exposed")
+
+    def json(self):
+        if self._json_error:
+            raise self._json_error
+        return self._payload
+
+
+def test_fetches_only_exact_matching_product_code(monkeypatch):
+    observed = {}
+
+    def fake_get(url, *, params, timeout):
+        observed.update(url=url, params=params, timeout=timeout)
+        return FakeResponse(payload={"hits": [
+            {"code": "wrong-code", "price": 1},
+            {"code": "store_item-1", "price": 6500},
+        ]})
+
+    monkeypatch.setattr("fetchers.yahoo.requests.get", fake_get)
+    price = YahooShoppingPriceFetcher("client-id", timeout_seconds=7).fetch(
+        {"id": "yahoo-1", "item_code": "store_item-1"}
+    )
+
+    assert price == 6500
+    assert observed == {
+        "url": YAHOO_SHOPPING_ITEM_SEARCH_URL,
+        "params": {"appid": "client-id", "query": "store_item-1", "results": 50},
+        "timeout": 7,
+    }
+
+
+def test_configuration_error_occurs_without_network_access():
+    with pytest.raises(YahooApiConfigurationError, match="YAHOO_SHOPPING_CLIENT_ID"):
+        YahooShoppingPriceFetcher(None).fetch({"id": "yahoo-1"})
+
+
+def test_registry_selects_yahoo_source():
+    registry = FetcherRegistry([YahooShoppingPriceFetcher(None)])
+    with pytest.raises(YahooApiConfigurationError):
+        registry.fetch({"id": "yahoo-1", "source": "yahoo", "item_code": "store_item-1"})
+
+
+@pytest.mark.parametrize(
+    "status_code,error_type",
+    [(401, YahooApiAuthenticationError), (403, YahooApiAuthenticationError), (429, YahooApiRateLimitError), (500, YahooApiRequestError)],
+)
+def test_handles_safe_http_failures(monkeypatch, status_code, error_type):
+    monkeypatch.setattr("fetchers.yahoo.requests.get", lambda *args, **kwargs: FakeResponse(status_code=status_code))
+    with pytest.raises(error_type):
+        YahooShoppingPriceFetcher("client-id").fetch({"id": "yahoo-1", "item_code": "store_item-1"})
+
+
+@pytest.mark.parametrize(
+    "payload,error_type",
+    [
+        ({"hits": []}, YahooItemNotFoundError),
+        ({"hits": [{"code": "different", "price": 6500}]}, YahooItemNotFoundError),
+        ({"hits": [{"code": "store_item-1"}]}, YahooPriceUnavailableError),
+        ({"hits": "invalid"}, YahooApiRequestError),
+    ],
+)
+def test_handles_not_found_and_invalid_prices(monkeypatch, payload, error_type):
+    monkeypatch.setattr("fetchers.yahoo.requests.get", lambda *args, **kwargs: FakeResponse(payload=payload))
+    with pytest.raises(error_type):
+        YahooShoppingPriceFetcher("client-id").fetch({"id": "yahoo-1", "item_code": "store_item-1"})
+
+
+def test_handles_invalid_json_without_response_body(monkeypatch):
+    monkeypatch.setattr(
+        "fetchers.yahoo.requests.get",
+        lambda *args, **kwargs: FakeResponse(json_error=ValueError("secret response body")),
+    )
+    with pytest.raises(YahooApiRequestError) as error:
+        YahooShoppingPriceFetcher("client-id").fetch({"id": "yahoo-1", "item_code": "store_item-1"})
+    assert "secret" not in str(error.value)
+
+
+def test_waits_one_second_between_requests(monkeypatch):
+    clock_values = iter([100.0, 100.2, 101.2])
+    waits = []
+    monkeypatch.setattr("fetchers.yahoo.requests.get", lambda *args, **kwargs: FakeResponse(payload={"hits": [{"code": "store_item-1", "price": 6500}]}))
+    fetcher = YahooShoppingPriceFetcher("client-id", _clock=lambda: next(clock_values), _sleep=waits.append)
+
+    fetcher.fetch({"id": "yahoo-1", "item_code": "store_item-1"})
+    fetcher.fetch({"id": "yahoo-1", "item_code": "store_item-1"})
+
+    assert waits == pytest.approx([0.8])

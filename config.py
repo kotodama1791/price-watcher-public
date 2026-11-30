@@ -28,6 +28,7 @@ class Settings:
     request_timeout_seconds: int = 10
     rakuten_application_id: str | None = None
     rakuten_access_key: str | None = None
+    yahoo_shopping_client_id: str | None = None
 
     @property
     def line_is_configured(self) -> bool:
@@ -54,6 +55,7 @@ def load_settings() -> Settings:
         test_notification_product_id=test_notification_product_id,
         rakuten_application_id=os.getenv("RAKUTEN_APPLICATION_ID"),
         rakuten_access_key=os.getenv("RAKUTEN_ACCESS_KEY"),
+        yahoo_shopping_client_id=os.getenv("YAHOO_SHOPPING_CLIENT_ID"),
     )
 
 
