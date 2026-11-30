@@ -129,6 +129,23 @@ python yahoo_live_check.py
 
 商品コードが一致しない、認証に失敗する、利用制限に達する、JSONが不正といった場合は、原因分類に使える安全な例外型だけを表示します。API認証情報・レスポンス本文・HTTPヘッダーは表示しません。
 
+#### キーワードでの商品候補検索
+
+商品コードを調べるため、Yahoo!ショッピング公式API v3で商品キーワードを検索する手動専用処理も用意しています。候補は最大5件で、商品名、商品コード（`hits[].code`）、税込価格（`hits[].price`）、商品URLだけを表示します。DB保存、価格履歴、通常監視、Supabase、LINE通知は一切実行しません。
+
+GitHubでは **Actions → Yahoo Shopping keyword search → Run workflow** を選び、`keyword` に検索語を入力して実行します。`YAHOO_SHOPPING_CLIENT_ID` は既存のRepository secretを使います。表示された候補の `item_code` を、実監視する商品の設定へコピーしてください。
+
+ローカル実行では、意図しないAPI呼び出しを防ぐため、次の3つを明示的に設定してください。
+
+```powershell
+$env:YAHOO_SHOPPING_CLIENT_ID = "GitHub Secretと同じClient ID"
+$env:YAHOO_SHOPPING_SEARCH_KEYWORD = "ワイヤレスイヤホン"
+$env:YAHOO_SHOPPING_KEYWORD_SEARCH = "1"
+python yahoo_keyword_search.py
+```
+
+この検索もFetcher共通の最低1秒のリクエスト間隔を使用し、定期実行は設定していません。エラー時は例外型だけを表示し、Client ID・HTTPヘッダー・レスポンス本文をログに出しません。
+
 ## LINE設定
 
 LINE Messaging APIのPush Messageを使います。次の値はGitHubリポジトリの **Settings → Secrets and variables → Actions** に、Repository secretsとして登録してください。

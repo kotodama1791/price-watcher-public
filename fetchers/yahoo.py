@@ -46,6 +46,16 @@ class YahooShoppingItem:
     price: int
 
 
+@dataclass(frozen=True)
+class YahooShoppingSearchResult:
+    """Safe display fields for one Yahoo! Shopping official API search result."""
+
+    code: str
+    name: str
+    price: int
+    url: str
+
+
 @dataclass
 class YahooShoppingPriceFetcher:
     """Fetch one item's price from Yahoo! Shopping's official v3 search API.
@@ -75,11 +85,26 @@ class YahooShoppingPriceFetcher:
             if not item_code:
                 missing.append("product.item_code")
             raise YahooApiConfigurationError("Yahoo Shopping API is not ready; configure: " + ", ".join(missing))
+        payload = self._request_json({"appid": self.client_id, "query": item_code, "results": 50})
+        return self._extract_item(payload, item_code)
+
+    def search(self, keyword: str, limit: int = 5) -> list[YahooShoppingSearchResult]:
+        """Search up to five official API results without touching monitor state."""
+        if not self.client_id:
+            raise YahooApiConfigurationError("Yahoo Shopping API is not ready; configure: YAHOO_SHOPPING_CLIENT_ID")
+        if not keyword or not keyword.strip():
+            raise YahooApiConfigurationError("Yahoo Shopping keyword search requires: keyword")
+        if not 1 <= limit <= 5:
+            raise YahooApiConfigurationError("Yahoo Shopping keyword search limit must be between 1 and 5")
+        payload = self._request_json({"appid": self.client_id, "query": keyword.strip(), "results": limit})
+        return self._extract_search_results(payload, limit)
+
+    def _request_json(self, params: dict[str, object]) -> object:
         self._wait_for_rate_limit()
         try:
             response = requests.get(
                 YAHOO_SHOPPING_ITEM_SEARCH_URL,
-                params={"appid": self.client_id, "query": item_code, "results": 50},
+                params=params,
                 timeout=self.timeout_seconds,
             )
             self._last_request_started = self._clock()
@@ -87,10 +112,9 @@ class YahooShoppingPriceFetcher:
             raise YahooApiRequestError("Yahoo Shopping official API request failed") from exc
         self._raise_safe_http_error(response)
         try:
-            payload = response.json()
+            return response.json()
         except ValueError as exc:
             raise YahooApiRequestError("Yahoo Shopping official API returned invalid JSON") from exc
-        return self._extract_item(payload, item_code)
 
     def _wait_for_rate_limit(self) -> None:
         if self._last_request_started is None:
@@ -129,3 +153,21 @@ class YahooShoppingPriceFetcher:
                 return YahooShoppingItem(code=item_code, name=name, price=price)
             raise YahooPriceUnavailableError(f"Yahoo Shopping price unavailable for item_code: {item_code}")
         raise YahooItemNotFoundError(f"Yahoo Shopping item not found for item_code: {item_code}")
+
+    @staticmethod
+    def _extract_search_results(payload: object, limit: int) -> list[YahooShoppingSearchResult]:
+        if not isinstance(payload, dict) or not isinstance(payload.get("hits"), list):
+            raise YahooApiRequestError("Yahoo Shopping official API returned an unexpected response format")
+        results: list[YahooShoppingSearchResult] = []
+        for item in payload["hits"]:
+            if not isinstance(item, dict):
+                continue
+            code, name, price, url = item.get("code"), item.get("name"), item.get("price"), item.get("url")
+            if not (isinstance(code, str) and code and isinstance(name, str) and name.strip()):
+                continue
+            if not (isinstance(price, int) and price > 0 and isinstance(url, str) and url):
+                continue
+            results.append(YahooShoppingSearchResult(code=code, name=name, price=price, url=url))
+            if len(results) == limit:
+                break
+        return results

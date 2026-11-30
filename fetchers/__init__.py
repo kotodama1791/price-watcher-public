@@ -6,6 +6,7 @@ from .dummy import DummyPriceFetcher
 from .rakuten import RakutenPriceFetcher
 from .registry import FetcherRegistry
 from .yahoo import YahooShoppingPriceFetcher
+from .yahoo import YahooShoppingSearchResult
 
 __all__ = [
     "AmazonCreatorsApiFetcher",
@@ -16,4 +17,5 @@ __all__ = [
     "PriceFetcher",
     "RakutenPriceFetcher",
     "YahooShoppingPriceFetcher",
+    "YahooShoppingSearchResult",
 ]

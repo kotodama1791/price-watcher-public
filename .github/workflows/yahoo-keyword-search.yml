@@ -1,0 +1,29 @@
+name: Yahoo Shopping keyword search
+
+on:
+  workflow_dispatch:
+    inputs:
+      keyword:
+        description: "Yahoo!ショッピングで検索するキーワード"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  keyword-search:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Search Yahoo Shopping items
+        env:
+          YAHOO_SHOPPING_CLIENT_ID: ${{ secrets.YAHOO_SHOPPING_CLIENT_ID }}
+          YAHOO_SHOPPING_SEARCH_KEYWORD: ${{ inputs.keyword }}
+          YAHOO_SHOPPING_KEYWORD_SEARCH: "1"
+        run: python yahoo_keyword_search.py

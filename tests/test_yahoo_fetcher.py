@@ -66,6 +66,37 @@ def test_fetch_item_returns_name_and_price_for_exact_match(monkeypatch):
     assert (item.code, item.name, item.price) == ("store_item-1", "対象商品", 6500)
 
 
+def test_search_returns_at_most_five_safe_fields(monkeypatch):
+    observed = {}
+
+    def fake_get(url, *, params, timeout):
+        observed.update(url=url, params=params, timeout=timeout)
+        return FakeResponse(payload={"hits": [
+            {"code": "store_item-1", "name": "対象商品", "price": 6500, "url": "https://example.invalid/item"},
+            {"code": "invalid", "name": "", "price": 1, "url": "https://example.invalid/invalid"},
+        ]})
+
+    monkeypatch.setattr("fetchers.yahoo.requests.get", fake_get)
+    results = YahooShoppingPriceFetcher("client-id", timeout_seconds=7).search("イヤホン")
+
+    assert [(item.code, item.name, item.price, item.url) for item in results] == [
+        ("store_item-1", "対象商品", 6500, "https://example.invalid/item")
+    ]
+    assert observed == {
+        "url": YAHOO_SHOPPING_ITEM_SEARCH_URL,
+        "params": {"appid": "client-id", "query": "イヤホン", "results": 5},
+        "timeout": 7,
+    }
+
+
+def test_search_rejects_empty_keyword_and_out_of_range_limit():
+    fetcher = YahooShoppingPriceFetcher("client-id")
+    with pytest.raises(YahooApiConfigurationError):
+        fetcher.search("  ")
+    with pytest.raises(YahooApiConfigurationError):
+        fetcher.search("イヤホン", limit=6)
+
+
 def test_configuration_error_occurs_without_network_access():
     with pytest.raises(YahooApiConfigurationError, match="YAHOO_SHOPPING_CLIENT_ID"):
         YahooShoppingPriceFetcher(None).fetch({"id": "yahoo-1"})
