@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from watch import load_products
+from watch import active_products, load_products
 
 
 def test_load_products_uses_default_threshold(tmp_path):
@@ -22,3 +22,12 @@ def test_load_products_rejects_missing_required_field(tmp_path):
 
     with pytest.raises(ValueError, match="name"):
         load_products(config_file)
+
+
+def test_explicitly_disabled_products_are_not_monitored():
+    products = [
+        {"id": "enabled", "enabled": True},
+        {"id": "disabled", "enabled": False},
+    ]
+
+    assert [product["id"] for product in active_products(products)] == ["enabled"]

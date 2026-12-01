@@ -1,7 +1,6 @@
 """Run the safe, dummy-data price monitoring workflow."""
 from __future__ import annotations
 
-import json
 import logging
 import sqlite3
 from statistics import median
@@ -12,24 +11,12 @@ from detector import detect_large_drop, has_recovered
 from notification_test import build_notification_test_product
 from notifier import LineNotifier
 from price_fetcher import PriceFetchError, create_fetcher_registry
+from products import ProductCatalogError, load_products
 from storage import StorageError, create_storage
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
-
-
-def load_products(path):
-    with path.open(encoding="utf-8") as file:
-        config = json.load(file)
-    products = config.get("products", [])
-    default_threshold = config.get("default_drop_percent", 30)
-    for product in products:
-        for key in ("id", "name", "url"):
-            if not product.get(key):
-                raise ValueError(f"product is missing required field: {key}")
-        product.setdefault("threshold_percent", default_threshold)
-    return products
 
 
 def log_storage_error(message: str, error: StorageError, product_id: str | None = None) -> None:
@@ -43,14 +30,25 @@ def log_storage_error(message: str, error: StorageError, product_id: str | None 
     logger.error("%s: %s", message, fields)
 
 
+def active_products(products: list[dict]) -> list[dict]:
+    """Keep existing products active by default; skip only explicitly disabled ones."""
+    return [product for product in products if product["enabled"]]
+
+
 def run() -> None:
     settings = load_settings()
     logger.info("監視開始")
-    products = load_products(settings.products_file)
+    try:
+        products = load_products(settings.products_file)
+    except ProductCatalogError as exc:
+        logger.error("監視設定読込失敗: error=%s", type(exc).__name__)
+        return
     if settings.test_notification_product_id is not None:
-        default_threshold = float(json.loads(settings.products_file.read_text(encoding="utf-8"))["default_drop_percent"])
+        default_threshold = next(iter(products), {}).get("threshold_percent", 30)
         products = [build_notification_test_product(settings.test_notification_product_id, default_threshold)]
         logger.info("LINE通知テストモード: 通常商品は監視しません")
+    else:
+        products = active_products(products)
     logger.info("監視商品数: %d", len(products))
     storage = create_storage(settings.database_url, settings.database_path)
     try:

@@ -36,8 +36,8 @@ def test_fetches_only_exact_matching_product_code(monkeypatch):
     def fake_get(url, *, params, timeout):
         observed.update(url=url, params=params, timeout=timeout)
         return FakeResponse(payload={"hits": [
-            {"code": "wrong-code", "name": "Wrong", "price": 1},
-            {"code": "store_item-1", "name": "対象商品", "price": 6500},
+            {"code": "wrong-code", "name": "Wrong", "price": 1, "url": "https://example.invalid/wrong"},
+            {"code": "store_item-1", "name": "対象商品", "price": 6500, "url": "https://example.invalid/item"},
         ]})
 
     monkeypatch.setattr("fetchers.yahoo.requests.get", fake_get)
@@ -57,13 +57,15 @@ def test_fetch_item_returns_name_and_price_for_exact_match(monkeypatch):
     monkeypatch.setattr(
         "fetchers.yahoo.requests.get",
         lambda *args, **kwargs: FakeResponse(payload={"hits": [{
-            "code": "store_item-1", "name": "対象商品", "price": 6500
+            "code": "store_item-1", "name": "対象商品", "price": 6500, "url": "https://example.invalid/item"
         }]}),
     )
 
     item = YahooShoppingPriceFetcher("client-id").fetch_item({"item_code": "store_item-1"})
 
-    assert (item.code, item.name, item.price) == ("store_item-1", "対象商品", 6500)
+    assert (item.code, item.name, item.price, item.url) == (
+        "store_item-1", "対象商品", 6500, "https://example.invalid/item"
+    )
 
 
 def test_search_returns_at_most_five_safe_fields(monkeypatch):
@@ -122,7 +124,7 @@ def test_handles_safe_http_failures(monkeypatch, status_code, error_type):
     "payload,error_type",
     [
         ({"hits": []}, YahooItemNotFoundError),
-        ({"hits": [{"code": "different", "name": "Other", "price": 6500}]}, YahooItemNotFoundError),
+        ({"hits": [{"code": "different", "name": "Other", "price": 6500, "url": "https://example.invalid/other"}]}, YahooItemNotFoundError),
         ({"hits": [{"code": "store_item-1", "name": "商品"}]}, YahooPriceUnavailableError),
         ({"hits": "invalid"}, YahooApiRequestError),
     ],
@@ -146,7 +148,7 @@ def test_handles_invalid_json_without_response_body(monkeypatch):
 def test_waits_one_second_between_requests(monkeypatch):
     clock_values = iter([100.0, 100.2, 101.2])
     waits = []
-    monkeypatch.setattr("fetchers.yahoo.requests.get", lambda *args, **kwargs: FakeResponse(payload={"hits": [{"code": "store_item-1", "name": "商品", "price": 6500}]}))
+    monkeypatch.setattr("fetchers.yahoo.requests.get", lambda *args, **kwargs: FakeResponse(payload={"hits": [{"code": "store_item-1", "name": "商品", "price": 6500, "url": "https://example.invalid/item"}]}))
     fetcher = YahooShoppingPriceFetcher("client-id", _clock=lambda: next(clock_values), _sleep=waits.append)
 
     fetcher.fetch({"id": "yahoo-1", "item_code": "store_item-1"})

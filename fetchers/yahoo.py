@@ -44,6 +44,7 @@ class YahooShoppingItem:
     code: str
     name: str
     price: int
+    url: str = ""
 
 
 @dataclass(frozen=True)
@@ -150,7 +151,10 @@ class YahooShoppingPriceFetcher:
                 name = item.get("name")
                 if not isinstance(name, str) or not name.strip():
                     raise YahooApiRequestError("Yahoo Shopping official API returned an item without a name")
-                return YahooShoppingItem(code=item_code, name=name, price=price)
+                url = item.get("url")
+                if not isinstance(url, str) or not url:
+                    raise YahooApiRequestError("Yahoo Shopping official API returned an item without a URL")
+                return YahooShoppingItem(code=item_code, name=name, price=price, url=url)
             raise YahooPriceUnavailableError(f"Yahoo Shopping price unavailable for item_code: {item_code}")
         raise YahooItemNotFoundError(f"Yahoo Shopping item not found for item_code: {item_code}")
 

@@ -146,6 +146,43 @@ python yahoo_keyword_search.py
 
 この検索もFetcher共通の最低1秒のリクエスト間隔を使用し、定期実行は設定していません。エラー時は例外型だけを表示し、Client ID・HTTPヘッダー・レスポンス本文をログに出しません。
 
+#### Yahoo!商品を監視対象へ登録する
+
+Yahoo!商品を `products.json` に登録するには、`yahoo_register_product.py` を使います。これはYahoo公式APIで指定した `item_code` の商品名・現在価格・URLを完全一致で確認してから、既存の `products.json` に追加する手動専用ツールです。DB、Supabase、価格履歴、通常監視、LINE通知は実行しません。
+
+最初にプレビューだけを実行し、商品名・商品コード・現在価格を確認します。
+
+```powershell
+$env:YAHOO_SHOPPING_CLIENT_ID = "GitHub Secretと同じClient ID"
+$env:YAHOO_SHOPPING_REGISTER_ITEM_CODE = "APIで確認したhits[].code"
+$env:YAHOO_SHOPPING_REGISTER = "1"
+python yahoo_register_product.py
+```
+
+内容が正しいと確認できた場合だけ、`--confirm` を付けて同じコマンドを再実行します。
+
+```powershell
+python yahoo_register_product.py --confirm
+```
+
+登録される商品は次のような構成で、必ず `enabled: false` です。登録時の現在価格は検証表示のためだけに使い、価格履歴として保存しません。
+
+```json
+{
+  "id": "yahoo-store-item-xxxxxxxxxx",
+  "name": "APIから確認した商品名",
+  "url": "https://store.shopping.yahoo.co.jp/store-id/item-id.html",
+  "source": "yahoo",
+  "item_code": "store-id_item-id",
+  "threshold_percent": 30,
+  "enabled": false
+}
+```
+
+同じ `source: "yahoo"` と `item_code` の組み合わせは重複登録できません。設定ファイルの更新は一時ファイルを使って原子的に行うため、書込み失敗時に中途半端なJSONは残しません。
+
+監視を開始するには、登録内容を確認した後で対象商品の `enabled` を `true` に変更し、変更をコミットしてGitHubへ反映します。監視を解除するには同じ値を `false` に戻します。登録を完全に削除したい場合は、該当する商品オブジェクトだけを `products.json` から削除し、JSON形式を保ったままコミットしてください。`enabled` を省略した既存商品は後方互換のため有効として扱われます。
+
 ## LINE設定
 
 LINE Messaging APIのPush Messageを使います。次の値はGitHubリポジトリの **Settings → Secrets and variables → Actions** に、Repository secretsとして登録してください。
