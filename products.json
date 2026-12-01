@@ -5,7 +5,17 @@
       "id": "demo-headphones",
       "name": "デモ用ヘッドホン",
       "url": "https://example.invalid/products/demo-headphones",
-      "threshold_percent": 30
+      "threshold_percent": 30,
+      "enabled": true
+    },
+    {
+      "id": "yahoo-joshin-0840440421771-44-61330-df55e92b6e",
+      "name": "CORSAIR｜コルセア VENGEANCE DDR5 64GB (2 x 32GB) DDR5 5600 CL40-44-44-90 1.25V AMD EXPO ＆ Intel XMP - Gray CMK64GX5M2D5600Z40 返品種別B",
+      "url": "https://store.shopping.yahoo.co.jp/joshin/0840440421771-44-61330.html",
+      "source": "yahoo",
+      "item_code": "joshin_0840440421771-44-61330",
+      "threshold_percent": 30,
+      "enabled": true
     }
   ]
 }
